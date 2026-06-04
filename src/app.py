@@ -138,6 +138,16 @@ async def upload_archive(
                 success = indexer.add_record(meta, vector)
                 if success:
                     indexed_count += 1
+                    # Upload to Supabase Storage
+                    with open(temp_path, 'rb') as f:
+                        try:
+                            indexer.supabase.storage.from_("whatsapp-images").upload(
+                                path=file.filename,
+                                file=f,
+                                file_options={"content-type": file.content_type}
+                            )
+                        except Exception as e:
+                            print(f"Storage upload error: {e}")
         finally:
             if os.path.exists(temp_path):
                 os.remove(temp_path)
@@ -182,9 +192,16 @@ async def sync_message(
             success = indexer.add_record(meta, vector)
             if success:
                 indexer.save_index()
-                # Save a permanent copy of the image to the data folder
-                final_path = os.path.join("d:/Img_trecker/data", file.filename)
-                shutil.copy2(temp_path, final_path)
+                # Upload to Supabase Storage
+                with open(temp_path, 'rb') as f:
+                    try:
+                        indexer.supabase.storage.from_("whatsapp-images").upload(
+                            path=file.filename,
+                            file=f,
+                            file_options={"content-type": file.content_type}
+                        )
+                    except Exception as e:
+                        print(f"Storage upload error: {e}")
                 return {"message": "Image synced successfully"}
             else:
                 return {"message": "Image already exists in index"}

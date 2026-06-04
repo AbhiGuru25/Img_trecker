@@ -182,11 +182,14 @@
             let confClass = result.similarity > 0.85 ? 'high' : (result.similarity > 0.70 ? 'medium' : 'low');
             
             card.innerHTML = `
-                <div class="result-info">
-                    <strong>Sent by: ${result.sender}</strong>
-                    <span>Date: ${result.date} | Time: ${result.time}</span><br>
-                    <span>Chat: ${result.chat_name}</span><br>
-                    <span style="font-size: 0.8em; color: #999;">Original file: ${result.filename}</span>
+                <div class="result-info" style="display: flex; align-items: center; gap: 15px;">
+                    <img src="https://ofsfypnxrkzbyajhsaqz.supabase.co/storage/v1/object/public/whatsapp-images/${result.filename}" style="width: 60px; height: 60px; border-radius: 8px; object-fit: cover; border: 1px solid #ccc;">
+                    <div>
+                        <strong>Sent by: ${result.sender}</strong><br>
+                        <span>Date: ${result.date} | Time: ${result.time}</span><br>
+                        <span>Chat: ${result.chat_name}</span><br>
+                        <span style="font-size: 0.8em; color: #999;">Original file: ${result.filename}</span>
+                    </div>
                 </div>
                 <div class="confidence ${confClass}">
                     ${simPercent}% Match
@@ -259,7 +262,7 @@
                     const item = document.createElement('div');
                     item.className = 'gallery-item';
                     item.innerHTML = `
-                        <img src="/data/${img.filename}" alt="Image" onerror="this.src='https://via.placeholder.com/150?text=File+Not+Local'">
+                        <img src="https://ofsfypnxrkzbyajhsaqz.supabase.co/storage/v1/object/public/whatsapp-images/${img.filename}" alt="Image" onerror="this.src='https://via.placeholder.com/150?text=Not+Uploaded'">
                         <div class="gallery-overlay">
                             <b>${img.chat_name || "Private"}</b><br>
                             ${img.sender}<br>
