@@ -1,0 +1,27 @@
+# Node
+node_modules/
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Local Data
+data/
+db/
+temp_*/
+
+# Environment
+.env
+
+# Build outputs
+sync_daemon/dist/
+
+# OS files
+.DS_Store
+Thumbs.db
+WhatsApp_Image_Finder_Source_Code.zip
+WhatsApp_Image_Finder_FINAL.zip
+Img_trecker_export/

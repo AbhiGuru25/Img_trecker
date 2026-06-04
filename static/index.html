@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Image Finder</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { color: #128C7E; text-align: center; }
+        .tabs { display: flex; justify-content: center; margin-bottom: 20px; border-bottom: 2px solid #e1e4e8; }
+        .tab { padding: 10px 20px; cursor: pointer; font-size: 16px; border: none; background: none; color: #666; transition: color 0.3s; }
+        .tab.active { color: #128C7E; font-weight: bold; border-bottom: 3px solid #128C7E; margin-bottom: -2px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .upload-section { display: flex; flex-direction: column; align-items: center; margin-bottom: 30px; padding: 20px; border: 2px dashed #ccc; border-radius: 8px; }
+        .upload-section input[type="file"] { margin-bottom: 15px; }
+        .upload-section input[type="text"] { width: 80%; padding: 10px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 5px; }
+        .btn { background-color: #25D366; color: white; border: none; padding: 10px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; transition: background 0.3s; }
+        .btn:hover { background-color: #128C7E; }
+        .loader { display: none; margin: 20px auto; border: 4px solid #f3f3f3; border-top: 4px solid #25D366; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .results { display: grid; gap: 15px; }
+        .result-card { background: #fff; border: 1px solid #e1e4e8; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; }
+        .result-info strong { display: block; font-size: 1.1em; margin-bottom: 5px; color: #075E54; }
+        .result-info span { color: #666; font-size: 0.9em; }
+        .confidence { font-weight: bold; padding: 5px 10px; border-radius: 20px; font-size: 0.9em; }
+        .confidence.high { background: #d4edda; color: #155724; }
+        .confidence.medium { background: #fff3cd; color: #856404; }
+        .confidence.low { background: #f8d7da; color: #721c24; }
+        #preview { max-width: 300px; max-height: 300px; margin-top: 15px; display: none; border-radius: 8px; }
+        .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; margin-top: 20px; }
+        .gallery-item { position: relative; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .gallery-item img { width: 100%; height: 150px; object-fit: cover; display: block; }
+        .gallery-overlay { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.7); color: white; padding: 5px; font-size: 0.8em; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>WhatsApp Image Finder</h1>
+    <p style="text-align: center; color: #666;">Find exactly who sent an image and when.</p>
+    
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('search')">Search Origin</button>
+        <button class="tab" onclick="switchTab('upload')">Upload Archive</button>
+        <button class="tab" onclick="switchTab('gallery'); loadGallery();">Gallery Dashboard</button>
+        <button class="tab" onclick="switchTab('whatsapp')">WhatsApp Link</button>
+    </div>
+
+    <!-- Search Tab -->
+    <div id="search-tab" class="tab-content active">
+        <div class="upload-section">
+            <input type="file" id="imageInput" accept="image/*">
+            <img id="preview" alt="Image preview" />
+            <button class="btn" onclick="searchImage()">Search Origin</button>
+        </div>
+        
+        <div class="loader" id="searchLoader"></div>
+        <div class="results" id="resultsContainer"></div>
+    </div>
+
+    <!-- Upload Tab -->
+    <div id="upload-tab" class="tab-content">
+        <div class="upload-section">
+            <p>Upload a batch of WhatsApp images directly from a chat folder to index them without needing a .txt export.</p>
+            <input type="text" id="chatNameInput" placeholder="Group / Chat Name (e.g. KEE NOVA)">
+            <input type="text" id="senderNameInput" placeholder="Sender Name (e.g. kee nova)">
+            <input type="file" id="archiveInput" accept="image/*" multiple>
+            <button class="btn" onclick="uploadArchive()">Upload & Index</button>
+        </div>
+        <div class="loader" id="uploadLoader"></div>
+        <div id="uploadMessage" style="text-align: center; font-weight: bold; margin-top: 15px; color: #075E54;"></div>
+    </div>
+
+    <!-- Gallery Tab -->
+    <div id="gallery-tab" class="tab-content">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <h3>Your Archive</h3>
+            <p>Recent indexed images: <span id="totalImageCount" style="font-weight:bold; color: #128C7E;">0</span></p>
+            <button class="btn" onclick="loadGallery()">Refresh Gallery</button>
+        </div>
+        <div class="loader" id="galleryLoader"></div>
+        <div class="gallery-grid" id="galleryGrid"></div>
+    </div>
+
+    <!-- WhatsApp Tab -->
+    <div id="whatsapp-tab" class="tab-content">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <h3>Link WhatsApp</h3>
+            <p>Daemon Status: <span id="waStatusText" style="font-weight:bold; color: #f39c12;">INITIALIZING...</span></p>
+        </div>
+        
+        <div id="qrContainer" style="display: flex; justify-content: center; align-items: center; min-height: 300px; border: 2px dashed #ccc; border-radius: 8px; background: #fafafa;">
+            <p id="qrPlaceholder" style="color: #666; font-size: 1.1em;">Waiting for Node Daemon...</p>
+            <img id="qrImage" src="" alt="WhatsApp QR Code" style="display: none; border-radius: 10px; max-width: 300px;" />
+        </div>
+    </div>
+</div>
+
+<script>
+    function switchTab(tabName) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        
+        if(tabName === 'search') {
+            document.getElementById('search-tab').classList.add('active');
+            document.querySelectorAll('.tab')[0].classList.add('active');
+        } else if (tabName === 'upload') {
+            document.getElementById('upload-tab').classList.add('active');
+            document.querySelectorAll('.tab')[1].classList.add('active');
+        } else if (tabName === 'gallery') {
+            document.getElementById('gallery-tab').classList.add('active');
+            document.querySelectorAll('.tab')[2].classList.add('active');
+        } else if (tabName === 'whatsapp') {
+            document.getElementById('whatsapp-tab').classList.add('active');
+            document.querySelectorAll('.tab')[3].classList.add('active');
+        }
+    }
+
+    const imageInput = document.getElementById('imageInput');
+    const preview = document.getElementById('preview');
+
+    imageInput.addEventListener('change', function() {
+        const file = this.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+
+    async function searchImage() {
+        const file = imageInput.files[0];
+        if (!file) {
+            alert("Please select an image first.");
+            return;
+        }
+
+        document.getElementById('searchLoader').style.display = 'block';
+        document.getElementById('resultsContainer').innerHTML = '';
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch('/search', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const data = await response.json();
+            document.getElementById('searchLoader').style.display = 'none';
+            
+            if (response.ok) {
+                displayResults(data.results);
+            } else {
+                alert("Error: " + (data.detail || "Search failed."));
+            }
+        } catch (error) {
+            document.getElementById('searchLoader').style.display = 'none';
+            alert("Network error occurred.");
+            console.error(error);
+        }
+    }
+
+    function displayResults(results) {
+        const container = document.getElementById('resultsContainer');
+        if (!results || results.length === 0) {
+            container.innerHTML = '<p style="text-align: center;">No matches found in the index.</p>';
+            return;
+        }
+
+        results.forEach(result => {
+            const card = document.createElement('div');
+            card.className = 'result-card';
+            
+            let simPercent = (result.similarity * 100).toFixed(1);
+            let confClass = result.similarity > 0.85 ? 'high' : (result.similarity > 0.70 ? 'medium' : 'low');
+            
+            card.innerHTML = `
+                <div class="result-info">
+                    <strong>Sent by: ${result.sender}</strong>
+                    <span>Date: ${result.date} | Time: ${result.time}</span><br>
+                    <span>Chat: ${result.chat_name}</span><br>
+                    <span style="font-size: 0.8em; color: #999;">Original file: ${result.filename}</span>
+                </div>
+                <div class="confidence ${confClass}">
+                    ${simPercent}% Match
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    async function uploadArchive() {
+        const files = document.getElementById('archiveInput').files;
+        const chatName = document.getElementById('chatNameInput').value.trim();
+        const senderName = document.getElementById('senderNameInput').value.trim();
+
+        if (files.length === 0) {
+            alert("Please select at least one image.");
+            return;
+        }
+        if (!chatName || !senderName) {
+            alert("Please enter both the Chat Name and Sender Name.");
+            return;
+        }
+
+        document.getElementById('uploadLoader').style.display = 'block';
+        document.getElementById('uploadMessage').innerText = '';
+
+        const formData = new FormData();
+        formData.append('chat_name', chatName);
+        formData.append('sender_name', senderName);
+        for (let i = 0; i < files.length; i++) {
+            formData.append('files', files[i]);
+        }
+
+        try {
+            const response = await fetch('/upload_archive', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const data = await response.json();
+            document.getElementById('uploadLoader').style.display = 'none';
+            
+            if (response.ok) {
+                document.getElementById('uploadMessage').innerText = data.message;
+                document.getElementById('archiveInput').value = ""; // clear input
+            } else {
+                alert("Error: " + (data.detail || "Upload failed."));
+            }
+        } catch (error) {
+            document.getElementById('uploadLoader').style.display = 'none';
+            alert("Network error occurred.");
+            console.error(error);
+        }
+    }
+
+    async function loadGallery() {
+        document.getElementById('galleryLoader').style.display = 'block';
+        document.getElementById('galleryGrid').innerHTML = '';
+        
+        try {
+            const response = await fetch('/api/gallery');
+            const data = await response.json();
+            document.getElementById('galleryLoader').style.display = 'none';
+            
+            if (response.ok) {
+                document.getElementById('totalImageCount').innerText = data.total_count;
+                const grid = document.getElementById('galleryGrid');
+                
+                data.images.forEach(img => {
+                    const item = document.createElement('div');
+                    item.className = 'gallery-item';
+                    item.innerHTML = `
+                        <img src="/data/${img.filename}" alt="Image" onerror="this.src='https://via.placeholder.com/150?text=File+Not+Local'">
+                        <div class="gallery-overlay">
+                            <b>${img.chat_name || "Private"}</b><br>
+                            ${img.sender}<br>
+                            <span style="font-size: 0.9em; color: #ccc;">${img.date} at ${img.time}</span>
+                        </div>
+                    `;
+                    grid.appendChild(item);
+                });
+            }
+        } catch (error) {
+            document.getElementById('galleryLoader').style.display = 'none';
+            console.error("Gallery load error:", error);
+        }
+    }
+
+    // Poll the WhatsApp Daemon running on port 8001
+    async function pollWhatsAppStatus() {
+        try {
+            const response = await fetch('http://localhost:8001/api/status');
+            const data = await response.json();
+            
+            const statusEl = document.getElementById('waStatusText');
+            const qrImage = document.getElementById('qrImage');
+            const qrPlaceholder = document.getElementById('qrPlaceholder');
+            
+            statusEl.innerText = data.status;
+            
+            if (data.status === 'CONNECTED' || data.status === 'AUTHENTICATED') {
+                statusEl.style.color = '#25D366';
+                qrImage.style.display = 'none';
+                qrPlaceholder.style.display = 'block';
+                qrPlaceholder.innerHTML = 'WhatsApp is successfully connected! <br><span style="font-size: 0.8em; color: #888;">(You can safely leave this tab)</span>';
+            } else if (data.status === 'NEEDS_SCAN' && data.qr) {
+                statusEl.style.color = '#f39c12';
+                qrPlaceholder.style.display = 'none';
+                qrImage.style.display = 'block';
+                qrImage.src = data.qr;
+            } else if (data.status === 'DISCONNECTED') {
+                statusEl.style.color = '#e74c3c';
+                qrImage.style.display = 'none';
+                qrPlaceholder.style.display = 'block';
+                qrPlaceholder.innerText = "WhatsApp Disconnected. Please restart the node daemon.";
+            } else {
+                statusEl.style.color = '#f39c12';
+            }
+        } catch (e) {
+            // Node server is probably offline
+            document.getElementById('waStatusText').innerText = 'OFFLINE (Daemon not running)';
+            document.getElementById('waStatusText').style.color = '#e74c3c';
+            document.getElementById('qrImage').style.display = 'none';
+            document.getElementById('qrPlaceholder').style.display = 'block';
+            document.getElementById('qrPlaceholder').innerHTML = 'Run <code>node index.js</code> in your terminal to start.';
+        }
+        
+        setTimeout(pollWhatsAppStatus, 2000); // Check every 2 seconds
+    }
+    
+    // Start polling when page loads
+    pollWhatsAppStatus();
+</script>
+
+</body>
+</html>

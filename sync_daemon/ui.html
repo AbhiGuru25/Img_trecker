@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WhatsApp Auto-Sync Daemon</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial; text-align: center; padding: 20px; background: #f0f2f5; margin: 0; }
+        .card { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { color: #128C7E; margin-top: 0; }
+        .status { font-weight: bold; font-size: 1.2em; color: #f39c12; margin-bottom: 20px; }
+        #qrImage { display: none; margin: 0 auto; border-radius: 10px; max-width: 100%; border: 1px solid #ccc; }
+        .info { margin-top: 20px; color: #666; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>WhatsApp Link</h2>
+        <div class="status" id="statusText">INITIALIZING...</div>
+        <img id="qrImage" src="" />
+        <p id="infoText" class="info">Starting background engine...</p>
+    </div>
+
+    <script>
+        async function poll() {
+            try {
+                const res = await fetch('http://localhost:8001/api/status');
+                const data = await res.json();
+                
+                const statusEl = document.getElementById('statusText');
+                const qrImage = document.getElementById('qrImage');
+                const infoText = document.getElementById('infoText');
+                
+                statusEl.innerText = data.status;
+                
+                if (data.status === 'CONNECTED' || data.status === 'AUTHENTICATED') {
+                    statusEl.style.color = '#25D366';
+                    qrImage.style.display = 'none';
+                    infoText.innerHTML = '✅ Successfully connected to your phone!<br><br>You can minimize this window. It will run silently in the background and push images to your Cloud Dashboard.';
+                } else if (data.status === 'NEEDS_SCAN' && data.qr) {
+                    statusEl.style.color = '#f39c12';
+                    qrImage.style.display = 'block';
+                    qrImage.src = data.qr;
+                    infoText.innerText = 'Please scan this QR code with WhatsApp on your phone.';
+                } else if (data.status === 'DISCONNECTED') {
+                    statusEl.style.color = '#e74c3c';
+                    qrImage.style.display = 'none';
+                    infoText.innerText = 'Disconnected. Please close and reopen the app.';
+                }
+            } catch(e) {
+                // Ignore fetch errors during startup
+            }
+            setTimeout(poll, 1500);
+        }
+        poll();
+    </script>
+</body>
+</html>
